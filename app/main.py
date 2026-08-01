@@ -1,0 +1,48 @@
+from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
+from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+from app.config import settings
+from app.routes.auth import router as auth_router
+from app.core.exception_handler import setup_exception_handlers
+from app.core.http_client import HTTPClient
+import logging
+
+logging.basicConfig(level=settings.LOG_LEVEL)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    HTTPClient.start()
+    yield
+    # Shutdown
+    await HTTPClient.stop()
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version=settings.VERSION,
+    lifespan=lifespan
+)
+
+# Configure CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allow all origins for now, configure for production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+setup_exception_handlers(app)
+app.include_router(auth_router)
+
+@app.get("/", include_in_schema=False)
+async def root():
+    return RedirectResponse(url="/docs")
+
+@app.get("/health")
+async def health_check():
+    return {
+        "status": "ok",
+        "message": "Backend is running"
+    }
