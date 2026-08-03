@@ -10,3 +10,4 @@ from app.models.audit import AuditLog
 from app.models.otp import OTPRecord
 from app.models.wallet import Wallet
 from app.models.wallet_transaction import WalletTransaction
+from app.models.icon import Icon, IconCategory

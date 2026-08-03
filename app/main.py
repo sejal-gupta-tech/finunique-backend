@@ -9,6 +9,7 @@ from app.routes.video_kyc import router as video_kyc_router
 from app.routes.user import router as user_router
 from app.routes.services import router as services_router, loan_router, payment_router
 from app.api.v1.wallet import router as wallet_router
+from app.routes.icon_routes import router as icon_router
 from app.core.exception_handler import setup_exception_handlers
 from app.core.http_client import HTTPClient
 from app.db.database import engine
@@ -54,6 +55,7 @@ app.include_router(services_router)
 app.include_router(loan_router)
 app.include_router(payment_router)
 app.include_router(wallet_router, prefix="/api/v1")
+app.include_router(icon_router, prefix="/api/v1")
 
 @app.get("/")
 def root():
