@@ -1,8 +1,14 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from app.schemas.auth import SendOTPRequest, VerifyOTPRequest, SuccessResponseModel, ErrorResponseModel
-from app.services.auth_client import auth_client
+from app.services.otp_service import otp_service
+from app.config import settings
 from app.core.response import success_response
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.db.session import get_db
+from app.repositories.user_repository import UserRepository
+from app.services.verification_progress_service import verification_progress_service
 import logging
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -102,11 +108,26 @@ verify_otp_responses = {
     description="Accepts a 10-digit mobile number and forwards the request to the external authentication service to send an OTP.",
     responses=send_otp_responses
 )
-async def send_otp(request: SendOTPRequest):
+async def send_otp(request: SendOTPRequest, db: AsyncSession = Depends(get_db)):
     logger.info(f"Incoming request: send-otp for mobile {request.mobileNumber}")
-    logger.info(f"Outgoing request: calling auth_client.send_otp for {request.mobileNumber}")
+    logger.info(f"Generating and sending native OTP for {request.mobileNumber}")
     
-    response = await auth_client.send_otp(request.mobileNumber)
+    response = await otp_service.generate_and_send_otp(
+        mobile_number=request.mobileNumber,
+        template_id=settings.MSG91_TEMPLATE_ID_N_REG,
+        db=db
+    )
+    
+    repo = UserRepository(db)
+    user = await repo.get_by_mobile(request.mobileNumber)
+    if not user:
+        await repo.create(request.mobileNumber)
+    else:
+        user.otp_sent = True
+        await repo.update(user)
+    
+    # Commit transaction
+    await db.commit()
     
     logger.info(f"Success: OTP sent to {request.mobileNumber}")
     message = response.get("message", "OTP sent successfully")
@@ -121,11 +142,31 @@ async def send_otp(request: SendOTPRequest):
     description="Accepts a mobile number and a 6-digit OTP, forwards the request to the external authentication service, and returns the verification result.",
     responses=verify_otp_responses
 )
-async def verify_otp(request: VerifyOTPRequest):
+async def verify_otp(request: VerifyOTPRequest, db: AsyncSession = Depends(get_db)):
     logger.info(f"Incoming request: verify-otp for mobile {request.mobileNumber}")
-    logger.info(f"Outgoing request: calling auth_client.verify_otp for {request.mobileNumber}")
     
-    response = await auth_client.verify_otp(request.mobileNumber, request.otp)
+    response = await otp_service.verify_otp(
+        mobile_number=request.mobileNumber,
+        otp=request.otp,
+        db=db
+    )
+    
+    repo = UserRepository(db)
+    user = await repo.get_by_mobile(request.mobileNumber)
+    if not user:
+        user = await repo.create(request.mobileNumber)
+        
+    user.otp_verified = True
+    user.otp_verified_at = datetime.utcnow()
+    user.mobile_verified = True
+    await repo.update(user)
+    
+    # Commit transaction
+    await db.commit()
+    
+    # Update progress
+    await verification_progress_service.update_progress(user.id, db)
+    await db.commit()
     
     logger.info(f"Success: OTP verified for {request.mobileNumber}")
     message = response.get("message", "OTP verified successfully")

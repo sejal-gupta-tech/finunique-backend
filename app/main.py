@@ -6,8 +6,13 @@ from app.config import settings
 from app.routes.auth import router as auth_router
 from app.routes.aadhaar import router as aadhaar_router
 from app.routes.pan import router as pan_router
+from app.routes.video_kyc import router as video_kyc_router
+from app.routes.user import router as user_router
+from app.routes.services import router as services_router, loan_router, payment_router
 from app.core.exception_handler import setup_exception_handlers
 from app.core.http_client import HTTPClient
+from app.db.database import engine
+from app.models import Base
 import logging
 
 logging.basicConfig(level=settings.LOG_LEVEL)
@@ -16,6 +21,11 @@ logging.basicConfig(level=settings.LOG_LEVEL)
 async def lifespan(app: FastAPI):
     # Startup
     HTTPClient.start()
+    
+    # Run migrations for local dev
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        
     yield
     # Shutdown
     await HTTPClient.stop()
@@ -39,6 +49,11 @@ setup_exception_handlers(app)
 app.include_router(auth_router)
 app.include_router(aadhaar_router)
 app.include_router(pan_router)
+app.include_router(video_kyc_router)
+app.include_router(user_router)
+app.include_router(services_router)
+app.include_router(loan_router)
+app.include_router(payment_router)
 
 @app.get("/", include_in_schema=False)
 async def root():

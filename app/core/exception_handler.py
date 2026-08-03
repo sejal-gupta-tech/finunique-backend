@@ -33,7 +33,9 @@ def setup_exception_handlers(app: FastAPI):
     async def httpx_status_handler(request: Request, exc: httpx.HTTPStatusError):
         try:
             error_detail = exc.response.json()
-            message = error_detail.get("message", "External API Error")
+            # Try to get a detailed 'error' string, fallback to 'message'
+            external_msg = error_detail.get("error") or error_detail.get("message") or "External API Error"
+            message = f"External API Error: {external_msg}"
         except Exception:
             message = exc.response.text or "External API Error"
             

@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 
 class AuthClient(BaseClient):
     def __init__(self):
-        self.base_url = settings.AUTH_SERVICE_BASE_URL.rstrip("/")
+        self.base_url = "deprecated"
     
     async def send_otp(self, mobile_number: str) -> dict:
         url = f"{self.base_url}/send-otp" 
@@ -19,3 +19,6 @@ class AuthClient(BaseClient):
         return await self.post(url, json=payload)
 
 auth_client = AuthClient()
+
+# DEPRECATED: This client is deprecated. Please use otp_service.py and msg91_client.py instead.
+# It will be removed in a future cleanup step after the new MSG91 implementation is verified.
