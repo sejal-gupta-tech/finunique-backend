@@ -39,10 +39,12 @@ def setup_exception_handlers(app: FastAPI):
             
         if exc.response.status_code < 500:
             logger.warning(f"Client error from external service: {message}")
+            status_code = exc.response.status_code
         else:
             logger.error(f"Server error from external service: {message}")
+            status_code = 502  # Bad Gateway
             
-        return error_response(message=message, status_code=exc.response.status_code, error_code="EXTERNAL_API_ERROR")
+        return error_response(message=message, status_code=status_code, error_code="EXTERNAL_API_ERROR")
 
     @app.exception_handler(Exception)
     async def generic_exception_handler(request: Request, exc: Exception):

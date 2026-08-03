@@ -4,6 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.config import settings
 from app.routes.auth import router as auth_router
+from app.routes.aadhaar import router as aadhaar_router
+from app.routes.pan import router as pan_router
 from app.core.exception_handler import setup_exception_handlers
 from app.core.http_client import HTTPClient
 import logging
@@ -35,6 +37,8 @@ app.add_middleware(
 
 setup_exception_handlers(app)
 app.include_router(auth_router)
+app.include_router(aadhaar_router)
+app.include_router(pan_router)
 
 @app.get("/", include_in_schema=False)
 async def root():
