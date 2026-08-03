@@ -1,5 +1,4 @@
 from fastapi import FastAPI
-from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.config import settings
@@ -9,6 +8,7 @@ from app.routes.pan import router as pan_router
 from app.routes.video_kyc import router as video_kyc_router
 from app.routes.user import router as user_router
 from app.routes.services import router as services_router, loan_router, payment_router
+from app.api.v1.wallet import router as wallet_router
 from app.core.exception_handler import setup_exception_handlers
 from app.core.http_client import HTTPClient
 from app.db.database import engine
@@ -25,7 +25,6 @@ async def lifespan(app: FastAPI):
     # Run migrations for local dev
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        
     yield
     # Shutdown
     await HTTPClient.stop()
@@ -54,10 +53,13 @@ app.include_router(user_router)
 app.include_router(services_router)
 app.include_router(loan_router)
 app.include_router(payment_router)
+app.include_router(wallet_router, prefix="/api/v1")
 
-@app.get("/", include_in_schema=False)
-async def root():
-    return RedirectResponse(url="/docs")
+@app.get("/")
+def root():
+    return {
+        "message": "FinUnique Backend is running"
+    }
 
 @app.get("/health")
 async def health_check():
